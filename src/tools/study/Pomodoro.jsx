@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bell, BellOff, Pause, Play, RotateCcw, Settings2, SkipForward } from 'lucide-react'
 import { load, save } from '../../lib/store.js'
 import { toast } from '../../lib/toast.js'
+import { celebrate } from '../../lib/celebrate.js'
 
 const MODES = {
   focus: { label: 'Focus', color: 'var(--cat-pdf)' },
@@ -67,6 +68,7 @@ export default function Pomodoro() {
       setDone((d) => d + 1)
       const next = c % cfg.longEvery === 0 ? 'long' : 'short'
       toast(`Focus session done. Time for a ${next === 'long' ? 'long' : 'short'} break.`, 'success', 4000)
+      celebrate({ big: next === 'long' })
       try { if (Notification.permission === 'granted') new Notification('Break time', { body: task ? `Finished: ${task}` : 'Nice work. Take a breather.' }) } catch { /* no notifications */ }
       switchTo(next, cfg.autoStart)
     } else {

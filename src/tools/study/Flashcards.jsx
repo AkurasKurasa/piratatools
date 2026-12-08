@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Pencil, Plus, RotateCcw, Shuffle, Trash2, X } from 'lucide-react'
 import { Segmented } from '../../components/ui.jsx'
+import { motion } from 'motion/react'
 import { load, save } from '../../lib/store.js'
 import { toast } from '../../lib/toast.js'
+import { celebrate } from '../../lib/celebrate.js'
 
 const SAMPLE = `Mitochondria - Powerhouse of the cell; makes ATP through cellular respiration
 Photosynthesis - Process plants use to turn light, water and CO2 into glucose and oxygen
@@ -144,7 +146,9 @@ function Study({ deck, onBack, onEdit, onUpdate }) {
   const go = useCallback((d) => { setFlipped(false); setI((x) => Math.max(0, Math.min(queue.length - 1, x + d))) }, [queue.length])
   const mark = useCallback((k) => {
     if (!card) return
-    onUpdate(deck.cards.map((c) => (c.id === card.id ? { ...c, known: k } : c)))
+    const next = deck.cards.map((c) => (c.id === card.id ? { ...c, known: k } : c))
+    onUpdate(next)
+    if (k && !card.known && next.every((c) => c.known)) celebrate({ big: true })
     setFlipped(false)
     if (!(onlyUnknown && k)) setI((x) => Math.min(queue.length - 1, x + 1))
   }, [card, deck, onUpdate, onlyUnknown, queue.length])
@@ -180,8 +184,23 @@ function Study({ deck, onBack, onEdit, onUpdate }) {
 
       {card ? (
         <>
-          <div className={`flashcard ${flipped ? 'flipped' : ''}`} onClick={() => setFlipped((f) => !f)} role="button" tabIndex={0} aria-label="Flip card">
-            <div className="fc-inner">
+          <motion.div
+            key={card.id}
+            className="flashcard"
+            onClick={() => setFlipped((f) => !f)}
+            role="button"
+            tabIndex={0}
+            aria-label="Flip card"
+            initial={{ opacity: 0, x: 60, rotate: 3 }}
+            animate={{ opacity: 1, x: 0, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            whileTap={{ scale: 0.98 }}
+          >
+            <motion.div
+              className="fc-inner"
+              animate={{ rotateY: flipped ? 180 : 0 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+            >
               <div className="fc-face front">
                 <span className="fc-tag">{reverse ? 'Definition' : 'Term'}</span>
                 <div className="fc-text big">{reverse ? card.back : card.front}</div>
@@ -192,8 +211,8 @@ function Study({ deck, onBack, onEdit, onUpdate }) {
                 <div className="fc-text">{reverse ? card.front : card.back}</div>
                 {card.known && <span className="caption"><Check size={12} /> You marked this as known</span>}
               </div>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <button className="icon-btn" aria-label="Previous" onClick={() => go(-1)} disabled={i === 0}><ArrowLeft size={18} /></button>
             <div className="row">

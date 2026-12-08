@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion } from 'motion/react'
 import { CornerDownLeft, Search } from 'lucide-react'
 import { categories, categoryById, toolById, tools } from '../tools/registry.js'
 import { getRecent } from '../lib/recent.js'
@@ -48,12 +49,29 @@ export default function CommandPalette({ open, onClose }) {
     listRef.current?.querySelector('.cmdk-item.active')?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
-  if (!open) return null
   let i = -1
 
   return (
-    <div className="cmdk-backdrop" onMouseDown={onClose}>
-      <div className="cmdk" role="dialog" aria-label="Find a tool" onMouseDown={(e) => e.stopPropagation()}>
+    <AnimatePresence>
+    {open && (
+    <motion.div
+      className="cmdk-backdrop"
+      onMouseDown={onClose}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.15 } }}
+      transition={{ duration: 0.15 }}
+    >
+      <motion.div
+        className="cmdk"
+        role="dialog"
+        aria-label="Find a tool"
+        onMouseDown={(e) => e.stopPropagation()}
+        initial={{ opacity: 0, scale: 0.94, y: -12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, y: -6, transition: { duration: 0.12 } }}
+        transition={{ type: 'spring', stiffness: 520, damping: 34 }}
+      >
         <div className="cmdk-input">
           <Search size={19} />
           <input
@@ -84,6 +102,7 @@ export default function CommandPalette({ open, onClose }) {
                     onMouseMove={() => setActive(idx)}
                     onClick={() => go(t)}
                   >
+                    {idx === active && <motion.span className="cmdk-hl" layoutId="cmdk-hl" transition={{ type: 'spring', stiffness: 700, damping: 40 }} />}
                     <div className="card-icon"><Icon size={16} /></div>
                     <div className="t"><b>{t.name}</b><small>{t.description}</small></div>
                     <CornerDownLeft size={15} className="enter" />
@@ -98,7 +117,9 @@ export default function CommandPalette({ open, onClose }) {
           <span><kbd>Enter</kbd> open</span>
           <span><kbd>Esc</kbd> close</span>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
+    )}
+    </AnimatePresence>
   )
 }

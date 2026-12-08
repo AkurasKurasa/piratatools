@@ -570,3 +570,44 @@ input[type='color'] { width: 44px; height: 38px; border: 1px solid var(--border)
 .ai-note { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.6; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
 .ai-note svg { flex-shrink: 0; margin-top: 2px; }
 .ai-note a { color: var(--text); text-decoration: underline; }
+
+/* ============================================================ Motion (motion.dev) overrides
+   Motion owns transforms on these elements now, so CSS keyframes/transforms are switched off
+   to avoid fighting it. Colors and shadows still transition in CSS. */
+.hero h1 { animation: none; }
+.hero h1 .word-mask { display: inline-block; overflow: hidden; vertical-align: bottom; padding: 0 .02em .12em; margin-bottom: -.12em; }
+.hero h1 .word-mask.serif { font-size: 1.08em; }
+.hero h1 .word { display: inline-block; will-change: transform; }
+
+.chip { position: relative; isolation: isolate; }
+.chip.active { background: transparent; border-color: var(--ink); }
+.chip-pill { position: absolute; inset: -1px; border-radius: 999px; background: var(--ink); z-index: -1; }
+.chip-label { display: inline-flex; align-items: center; gap: 7px; }
+
+.seg button { position: relative; isolation: isolate; }
+.seg button.on { background: transparent; box-shadow: none; }
+.seg-pill { position: absolute; inset: 0; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--ink) inset, 0 1px 0 var(--ink); z-index: -1; }
+.seg-label { position: relative; }
+
+.card { animation: none; transform-style: preserve-3d; will-change: transform; }
+.card:hover, .card:active { transform: none; }
+.card:hover .card-icon { transform: none; }
+.tool-hero .card-icon { transform: none; }
+
+.dropzone:hover, .dropzone.over { transform: none; }
+.dropzone .dz-icon, .dropzone:hover .dz-icon, .dropzone.over .dz-icon { transform: none; }
+
+.file-item { animation: none; background: var(--surface); }
+.file-item .grip { touch-action: none; }
+
+.toast, .toast.out { animation: none; }
+.cmdk-backdrop, .cmdk { animation: none; }
+.cmdk-item { position: relative; isolation: isolate; }
+.cmdk-item.active { background: transparent; }
+.cmdk-hl { position: absolute; inset: 0; border-radius: 10px; background: var(--surface-3); z-index: -1; }
+
+.tool-page { animation: none; }
+.progress > div { transition: none; }
+.progress { transform-origin: left center; }
+.empty-state { animation: none; }
+.flashcard .fc-inner, .flashcard.flipped .fc-inner { transition: none; transform: none; }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Moon, Search, Sun } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import Logo from './Logo.jsx'
 import Toaster from './Toaster.jsx'
 import CommandPalette from './CommandPalette.jsx'
@@ -58,7 +59,18 @@ export default function Layout({ children }) {
             title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={theme}
+                style={{ display: 'grid' }}
+                initial={{ rotate: -90, scale: 0.4, opacity: 0 }}
+                animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                exit={{ rotate: 90, scale: 0.4, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+              >
+                {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              </motion.span>
+            </AnimatePresence>
           </button>
         </div>
       </header>

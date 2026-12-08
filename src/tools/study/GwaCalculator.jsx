@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { motion } from 'motion/react'
+import { celebrate } from '../../lib/celebrate.js'
 import { Plus, RotateCcw, Target, X } from 'lucide-react'
 import { Segmented } from '../../components/ui.jsx'
 import { load, save } from '../../lib/store.js'
@@ -94,6 +96,14 @@ export default function GwaCalculator() {
     return { need, possible, already }
   }, [target, remaining, result, scale])
 
+  // Confetti the moment you cross into an honors band (not on page load).
+  const lastHonor = useRef(null)
+  useEffect(() => {
+    const name = honor?.ok ? honor.name : null
+    if (lastHonor.current !== null && name && name !== lastHonor.current) celebrate()
+    lastHonor.current = name ?? ''
+  }, [honor])
+
   const fmt = (n) => n.toFixed(scale.decimals)
 
   return (
@@ -107,10 +117,14 @@ export default function GwaCalculator() {
       </div>
 
       <div className="stats">
-        <div className="stat feature"><span>{scaleId === 'qpi' ? 'QPI / GPA' : scaleId === 'pct' ? 'General average' : 'GWA'}</span><b>{result.gwa == null ? '—' : fmt(result.gwa)}</b></div>
+        <div className="stat feature"><span>{scaleId === 'qpi' ? 'QPI / GPA' : scaleId === 'pct' ? 'General average' : 'GWA'}</span>
+          <motion.b key={result.gwa == null ? 'none' : fmt(result.gwa)} initial={{ y: -10, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 24 }}>
+            {result.gwa == null ? '—' : fmt(result.gwa)}
+          </motion.b>
+        </div>
         <div className="stat"><span>Units counted</span><b>{result.units || 0}</b></div>
         <div className="stat"><span>Subjects</span><b>{result.counted}</b></div>
-        <div className="stat"><span>Honors (typical)</span><b style={{ fontSize: 16, lineHeight: 1.3, paddingTop: 6 }}>{honor ? honor.name : '—'}</b></div>
+        <div className="stat"><span>Honors (typical)</span><motion.b key={honor ? honor.name : '-'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} style={{ fontSize: 16, lineHeight: 1.3, paddingTop: 6 }}>{honor ? honor.name : '—'}</motion.b></div>
       </div>
 
       <div className="panel stack">

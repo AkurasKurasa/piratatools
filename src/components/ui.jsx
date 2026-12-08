@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { AnimatePresence, Reorder, motion, useDragControls } from 'motion/react'
 import { ArrowDown, ArrowUp, FileText, GripVertical, Plus, UploadCloud, X } from 'lucide-react'
 import { formatBytes } from '../lib/files.js'
 import { toast } from '../lib/toast.js'
@@ -60,8 +61,14 @@ export function Dropzone({ accept, multiple = false, onFiles, title, hint, compa
   const canPaste = !accept || accept.includes('image')
 
   return (
-    <div
+    <motion.div
       className={`dropzone ${over ? 'over' : ''} ${compact ? 'compact' : ''}`}
+      layout
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0, scale: over ? 1.015 : 1 }}
+      whileHover={{ x: -2, y: -2 }}
+      whileTap={{ scale: 0.99 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 28 }}
       role="button"
       tabIndex={0}
       onClick={() => inputRef.current?.click()}
@@ -71,11 +78,25 @@ export function Dropzone({ accept, multiple = false, onFiles, title, hint, compa
       onDragLeave={() => { depth.current = Math.max(0, depth.current - 1); if (!depth.current) setOver(false) }}
       onDrop={(e) => { e.preventDefault(); depth.current = 0; setOver(false); handle(e.dataTransfer.files, 'drop') }}
     >
-      <div className="dz-icon">{compact ? <Plus size={20} /> : <UploadCloud size={30} />}</div>
+      <motion.div
+        className="dz-icon"
+        animate={over ? { y: [0, -8, 0], rotate: [4, -4, 4], scale: 1.12 } : { y: 0, rotate: -4, scale: 1 }}
+        transition={over ? { duration: 0.8, repeat: Infinity, ease: 'easeInOut' } : { type: 'spring', stiffness: 400, damping: 18 }}
+      >
+        {compact ? <Plus size={20} /> : <UploadCloud size={30} />}
+      </motion.div>
       <div>
-        <strong>
-          {over ? 'Drop it!' : compact ? 'Add more files' : title || (multiple ? 'Drop your files here' : 'Drop your file here')}
-        </strong>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.strong
+            key={over ? 'over' : 'idle'}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.15 }}
+          >
+            {over ? 'Drop it!' : compact ? 'Add more files' : title || (multiple ? 'Drop your files here' : 'Drop your file here')}
+          </motion.strong>
+        </AnimatePresence>
         {!compact && hint && <span>{hint}</span>}
       </div>
       <div className="dz-actions">
@@ -90,65 +111,144 @@ export function Dropzone({ accept, multiple = false, onFiles, title, hint, compa
         multiple={multiple}
         onChange={(e) => { handle(e.target.files, 'pick'); e.target.value = '' }}
       />
-    </div>
+    </motion.div>
   )
 }
 
-/** List of files with thumbnails, optional drag-to-reorder, arrows and remove. */
-export function FileList({ items, onMove, onRemove, renderSub, renderRight, numbered = !!onMove }) {
-  const [dragFrom, setDragFrom] = useState(null)
-  const [dragOver, setDragOver] = useState(null)
+/** Works out the single move (from, to) that turns `prev` into `next`. */
+function diffMove(prev, next) {
+  const i = prev.findIndex((id, k) => id !== next[k])
+  if (i < 0) return null
+  const later = next.indexOf(prev[i])
+  const earlier = prev.indexOf(next[i])
+  const test = (from, to) => {
+    const a = prev.slice()
+    const [x] = a.splice(from, 1)
+    a.splice(to, 0, x)
+    return a.every((v, k) => v === next[k])
+  }
+  if (test(i, later)) return [i, later]
+  if (test(earlier, i)) return [earlier, i]
+  return null
+}
 
-  return (
-    <div className="file-list">
-      {items.map((it, i) => (
-        <div
-          className={`file-item ${dragFrom === i ? 'dragging' : ''} ${dragOver === i && dragFrom !== i ? 'drop-target' : ''}`}
-          key={it.id}
-          draggable={!!onMove}
-          onDragStart={(e) => { setDragFrom(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)) }}
-          onDragOver={(e) => { if (dragFrom === null) return; e.preventDefault(); e.stopPropagation(); setDragOver(i) }}
-          onDrop={(e) => { if (dragFrom === null) return; e.preventDefault(); e.stopPropagation(); if (dragFrom !== i) onMove(dragFrom, i); setDragFrom(null); setDragOver(null) }}
-          onDragEnd={() => { setDragFrom(null); setDragOver(null) }}
-          style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
-        >
-          {onMove && <span className="grip" title="Drag to reorder"><GripVertical size={16} /></span>}
-          {numbered && <span className="idx">{i + 1}</span>}
-          {it.thumb ? <img className="thumb" src={it.thumb} alt="" /> : <div className="thumb"><FileText size={20} /></div>}
-          <div className="meta">
-            <div className="name" title={it.file.name}>{it.file.name}</div>
-            <div className="sub">{renderSub ? renderSub(it) : formatBytes(it.file.size)}</div>
-          </div>
-          {renderRight?.(it)}
-          {onMove && (
-            <>
-              <button className="mini-btn arrow" aria-label="Move up" disabled={i === 0} onClick={() => onMove(i, i - 1)}><ArrowUp size={15} /></button>
-              <button className="mini-btn arrow" aria-label="Move down" disabled={i === items.length - 1} onClick={() => onMove(i, i + 1)}><ArrowDown size={15} /></button>
-            </>
-          )}
-          {onRemove && <button className="mini-btn" aria-label="Remove" onClick={() => onRemove(it.id)}><X size={15} /></button>}
-        </div>
-      ))}
-    </div>
+function Row({ it, i, count, onMove, onRemove, renderSub, renderRight, numbered, reorder }) {
+  const controls = useDragControls()
+  const body = (
+    <>
+      {onMove && (
+        <span className="grip" title="Drag to reorder" onPointerDown={(e) => { e.preventDefault(); controls.start(e) }} style={{ touchAction: 'none' }}>
+          <GripVertical size={16} />
+        </span>
+      )}
+      {numbered && <span className="idx">{i + 1}</span>}
+      {it.thumb ? <img className="thumb" src={it.thumb} alt="" draggable={false} /> : <div className="thumb"><FileText size={20} /></div>}
+      <div className="meta">
+        <div className="name" title={it.file.name}>{it.file.name}</div>
+        <div className="sub">{renderSub ? renderSub(it) : formatBytes(it.file.size)}</div>
+      </div>
+      {renderRight?.(it)}
+      {onMove && (
+        <>
+          <button className="mini-btn arrow" aria-label="Move up" disabled={i === 0} onClick={() => onMove(i, i - 1)}><ArrowUp size={15} /></button>
+          <button className="mini-btn arrow" aria-label="Move down" disabled={i === count - 1} onClick={() => onMove(i, i + 1)}><ArrowDown size={15} /></button>
+        </>
+      )}
+      {onRemove && (
+        <motion.button className="mini-btn" aria-label="Remove" onClick={() => onRemove(it.id)} whileHover={{ rotate: 90 }} whileTap={{ scale: 0.85 }}>
+          <X size={15} />
+        </motion.button>
+      )}
+    </>
   )
+  const anim = {
+    initial: { opacity: 0, y: 14, scale: 0.98 },
+    animate: { opacity: 1, y: 0, scale: 1 },
+    exit: { opacity: 0, x: -40, scale: 0.96, transition: { duration: 0.18 } },
+    transition: { type: 'spring', stiffness: 420, damping: 32, delay: Math.min(i, 8) * 0.03 },
+  }
+  if (reorder) {
+    return (
+      <Reorder.Item
+        value={it.id}
+        className="file-item"
+        dragListener={false}
+        dragControls={controls}
+        whileDrag={{ scale: 1.02, boxShadow: 'var(--hard)', zIndex: 5, cursor: 'grabbing' }}
+        style={{ position: 'relative' }}
+        {...anim}
+      >
+        {body}
+      </Reorder.Item>
+    )
+  }
+  return <motion.div className="file-item" layout {...anim}>{body}</motion.div>
+}
+
+/** List of files with thumbnails, drag-to-reorder (by the grip), arrows and remove. */
+export function FileList({ items, onMove, onRemove, renderSub, renderRight, numbered = !!onMove }) {
+  const ids = items.map((it) => it.id)
+  const rows = (
+    <AnimatePresence initial={false} mode="popLayout">
+      {items.map((it, i) => (
+        <Row key={it.id} it={it} i={i} count={items.length} onMove={onMove} onRemove={onRemove} renderSub={renderSub} renderRight={renderRight} numbered={numbered} reorder={!!onMove} />
+      ))}
+    </AnimatePresence>
+  )
+  if (onMove) {
+    return (
+      <Reorder.Group
+        as="div"
+        axis="y"
+        values={ids}
+        onReorder={(next) => { const m = diffMove(ids, next); if (m) onMove(m[0], m[1]) }}
+        className="file-list"
+      >
+        {rows}
+      </Reorder.Group>
+    )
+  }
+  return <div className="file-list">{rows}</div>
 }
 
 export function Progress({ value }) {
+  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100)
   return (
-    <div className="progress" role="progressbar" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}>
-      <div style={{ width: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%` }} />
-    </div>
+    <motion.div
+      className="progress"
+      role="progressbar"
+      aria-valuenow={pct}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      initial={{ opacity: 0, scaleY: 0.4 }}
+      animate={{ opacity: 1, scaleY: 1 }}
+    >
+      <motion.div animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 120, damping: 22 }} />
+    </motion.div>
   )
 }
 
+/** Segmented control with a pill that slides to the selected option. */
 export function Segmented({ options, value, onChange }) {
+  const id = useId()
   return (
     <div className="seg" role="radiogroup">
-      {options.map((o) => (
-        <button key={o.value} role="radio" aria-checked={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)}>
-          {o.label}
-        </button>
-      ))}
+      {options.map((o) => {
+        const on = value === o.value
+        return (
+          <motion.button
+            key={String(o.value)}
+            role="radio"
+            aria-checked={on}
+            className={on ? 'on' : ''}
+            onClick={() => onChange(o.value)}
+            whileTap={{ scale: 0.95 }}
+          >
+            {on && <motion.span className="seg-pill" layoutId={`seg-${id}`} transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
+            <span className="seg-label">{o.label}</span>
+          </motion.button>
+        )
+      })}
     </div>
   )
 }
